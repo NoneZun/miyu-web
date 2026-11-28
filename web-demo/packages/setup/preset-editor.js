@@ -57,6 +57,8 @@ export class PresetEditor {
     const t = this.t;
     const label = typeof got.name === 'string' ? got.name : '';
     this.title.textContent = label || this.id;
+    // 不可修改的（核心 `fixed`，2026-11-28 项目主人定：全部功能、无功能）：只看，不出任何能改的东西
+    if (got.fixed === true) return this.drawFixed(got, label);
     const name = this.kit.text(label, '', (text) => { if (text) this.set([{ key: 'preset.name', value: text }]); });
     // 简单描述（2026-10-23 项目主人定预设也要描述）：回车、离开框就存，同名字；清空发空字（盖住出厂的那句，同人格的说明）
     let said = typeof got.summary === 'string' ? got.summary : '';
@@ -99,6 +101,26 @@ export class PresetEditor {
       field(t('edit.features'), sections.length ? features : h('p.setup-empty', t('edit.no_features'))),
       this.note,
       remove ? h('div.setup-foot', remove) : null);
+  }
+
+  /**
+   * 不可修改的预设（核心 `fixed`）：编号、名字、描述、图标照写，功能树照只看的画（开着的 ✓、关着的 —），上面暗色一句「出厂预设，不可修改」；
+   * 没有编辑框、开关、图标选择、步数框、删除。
+   * @param {any} got @param {string} label
+   */
+  drawFixed(got, label) {
+    const t = this.t;
+    const list = Array.isArray(got.features) ? got.features : [];
+    const sections = Array.isArray(got.sections) ? got.sections : fallbackSections(list, t('edit.features'));
+    const face = typeof got.icon === 'string' && hasIcon(got.icon) ? icon(got.icon) : null;
+    replace(this.body,
+      h('p.setup-note', t('edit.fixed')),
+      field(t('edit.id'), h('code.setup-id', this.id)),
+      field(t('edit.name'), h('span', label)),
+      field(t('edit.summary'), h('span', typeof got.summary === 'string' ? got.summary : '')),
+      face ? field(t('edit.icon'), h('span', face)) : null,
+      typeof got.unattended_steps === 'number' ? field(t('edit.unattended'), h('span', String(got.unattended_steps))) : null,
+      field(t('edit.features'), sections.length ? featureTree({ sections, t }) : h('p.setup-empty', t('edit.no_features'))));
   }
 
   /**
