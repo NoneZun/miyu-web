@@ -30,7 +30,18 @@
       "widgets"
     ]
   },
-  "settings": {},
+  "settings": {
+    "sidebar_cards": {
+      "type": "boolean",
+      "default": false,
+      "applies": "reload",
+      "name": {
+        "zh": "侧边栏的块放成右边那一栏的卡片（不勾就进「面板」页）",
+        "en": "Show sidebar widgets as cards in the right column (otherwise they go on the Panel page)",
+        "ja": "サイドバーのブロックを右の列のカードにする（外すと「パネル」ページ）"
+      }
+    }
+  },
   "styles": [
     "style.css"
   ],

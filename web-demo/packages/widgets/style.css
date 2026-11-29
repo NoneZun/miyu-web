@@ -145,3 +145,7 @@
   .wg-f-name { grid-column: 1 / -1; padding-top: 0; }
   .wg-sec-detail { padding: calc(14px * var(--space)); }
 }
+
+/* 挂进右边那一栏的卡片时（设置 sidebar_cards）：卡片自己有底和边距，块不再套一层 */
+.dash-card-body .wg-block { --wg-bg: transparent; gap: calc(3px * var(--space)); padding: 0; }
+.dash-card-body .wg-pairs { gap: calc(2px * var(--space)); }

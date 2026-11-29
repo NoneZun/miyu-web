@@ -39,11 +39,13 @@ export function apply(ctx) {
    * 一个位置：挂载位里挂一个盒子，有块才挂；盒子里一块一个节点，照键留着（展开了的还展开着）。
    * @param {string} slot @param {'home'|'sidebar'} place @param {string} cls
    */
-  const place = (slot, place, cls) => {
+  const place = (slot, place, cls, mount, headless) => {
     const box = h(`div.${cls}`);
     const nodes = /** @type {Map<string, HTMLElement>} */ (new Map());
     let undo = /** @type {(() => void)|null} */ (null);
     let all = false;
+    /** 挂成卡片时卡片交回来的那一份（标题、显示都由它管） @type {any} */
+    let card = null;
     const limit = LIMITS[place];
     const draw = (/** @type {import('./model.js').Block[]} */ list) => {
       if (!list.length) {
@@ -51,24 +53,40 @@ export function apply(ctx) {
         undo = null;
         return;
       }
-      if (!undo) undo = ctx.slots.mount(slot, { id: 'widgets', order: 50, render: () => box });
+      if (!undo) {
+        undo = mount ? mount(box, (got) => { card = got; })
+          : ctx.slots.mount(slot, { id: 'widgets', order: 50, render: () => box });
+      }
       const shown = all ? list : list.slice(0, limit.blocks);
       const keep = new Set(shown.map(keyOf));
       for (const [k, el] of [...nodes]) if (!keep.has(k)) { el.remove(); nodes.delete(k); }
-      const opts = { rows: limit.rows, text: t, act };
+      // 挂成卡片时不要块自己的头一行（图标、来源、标题），这些交给卡片的头
+      const opts = { rows: limit.rows, text: t, act, ...(headless ? { head: false } : {}) };
       const kids = shown.map((b) => {
         let el = nodes.get(keyOf(b));
         if (el) fill(el, b, opts);
         else nodes.set(keyOf(b), (el = drawBlock(b, opts)));
         return el;
       });
+      if (card && shown.length) card.title(shown[0].title || shown[0].source);
       const rest = list.length - shown.length;
       box.replaceChildren(...kids, ...(rest > 0 ? [h('button.wg-more', { type: 'button', onclick: () => { all = true; draw(list); } }, t('more_blocks', { count: rest }))] : []));
     };
     return { draw, drop: () => { undo?.(); undo = null; } };
   };
   const home = place('stage.home', 'home', 'wg-home');
-  const side = place('stage.panel', 'sidebar', 'wg-panel');
+  // 侧边栏的块放哪（设置 `sidebar_cards`）：不勾进右边那一栏的「面板」页（原样），
+  // 勾上挂在那一栏的卡片列表里，和后台任务、文件修改排在一起（2026-11-29 项目主人：要一眼看得见）
+  const asCards = ctx.config?.sidebar_cards === true;
+  const side = place('stage.panel', 'sidebar', 'wg-panel', asCards ? (box, setCard) => ctx.slots.mount('side.cards', {
+    id: 'widgets', order: 60, keep: 3,
+    render: (card) => {
+      setCard(card);
+      card.body(box);
+      card.show(true);
+      return () => {};
+    },
+  }) : undefined, asCards);
   // 底栏：一格一小段字，没内容的不画
   const statusBox = h('span.wg-statuses');
   let statusUndo = /** @type {(() => void)|null} */ (null);
@@ -123,7 +141,8 @@ export function apply(ctx) {
       const params = {
         stream: 'widgets',
         // 开着整页时整个窗口都盖住了：别的位置都不算在看，只带这一页
-        showing: page ? [] : showingOf({ home: !session, panel }),
+        // 放成卡片时那块不在「面板」页里了：一直算在看
+        showing: page ? [] : showingOf({ home: !session, panel: asCards || panel }),
         ...(session ? { session } : {}),
         ...(page ? { page: { package: page.package, widget: page.widget } } : {}),
       };
